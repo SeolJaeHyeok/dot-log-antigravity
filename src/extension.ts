@@ -24,33 +24,32 @@ export function activate(context: vscode.ExtensionContext) {
                 const variableName = match[1];
                 const suffix = match[3]; // The part after the dot (e.g. "log")
 
-                // If the suffix is not empty and doesn't start with 'l', we might not want to show it?
-                // But usually we just let VS Code filter. 
-                // However, to be safe, let's just proceed. 
-                
                 // Get configuration for quote style
                 const config = vscode.workspace.getConfiguration('dotLog');
                 const quote = config.get('quote', "'");
 
                 const completionItem = new vscode.CompletionItem('log', vscode.CompletionItemKind.Method);
-                completionItem.detail = `console.log(${quote}${variableName}${quote}, ${variableName})`;
-                completionItem.documentation = new vscode.MarkdownString(`Generates \`console.log(${quote}${variableName}${quote}, ${variableName});\``);
+                const replacement = `console.log(${quote}${variableName}${quote}, ${variableName})`;
                 
-                // Calculate the range to replace
-                // We need to replace from the start of the variable to the current cursor position.
-                // variableName length + 1 (dot) + suffix length
+                completionItem.detail = replacement;
+                completionItem.documentation = new vscode.MarkdownString(`Generates \`${replacement}\``);
+                
+                // Calculate ranges
+                // We want to replace the suffix with the console.log statement
+                // And delete the prefix (variable + dot) using additionalTextEdits
                 const totalLength = variableName.length + 1 + suffix.length;
                 const startPos = position.translate(0, -totalLength);
-                const range = new vscode.Range(startPos, position);
+                const prefixLength = variableName.length + 1;
+                const prefixEndPos = startPos.translate(0, prefixLength);
+                
+                const prefixRange = new vscode.Range(startPos, prefixEndPos);
+                const suffixRange = new vscode.Range(prefixEndPos, position);
 
-                // Set the replacement text
+                completionItem.insertText = replacement;
+                completionItem.range = suffixRange;
                 completionItem.additionalTextEdits = [
-                    vscode.TextEdit.replace(range, `console.log(${quote}${variableName}${quote}, ${variableName})`)
+                    vscode.TextEdit.delete(prefixRange)
                 ];
-
-                // We also set insertText to empty or the same to avoid weird behavior if additionalTextEdits fails,
-                // but additionalTextEdits is the robust way to replace a range different from the current word.
-                // However, to ensure the completion menu shows up and behaves correctly, we can just rely on additionalTextEdits.
                 
                 return [completionItem];
             }
